@@ -1,0 +1,384 @@
+# GetMostRecent Build Log
+
+This is the build log for GetMostRecent.
+
+**Stop!** Before contributing to this file, **read and understand**
+`BuildLogGuidelines.md`. Reading `BuildLogGuidelines.md` also explains how to
+interpret this file.
+
+## Current State
+
+### Baseline
+
+**Public open source repository (MIT License): every commit must be free of
+secrets and private data, and every dependency and asset must have a license
+compatible with MIT. Read the rules in [CLAUDE.md](CLAUDE.md) before every
+commit.** The Go CLI (`gmr`, `get-most-recent`) works on macOS and covers both
+user stories; `go test ./...` passes and `go vet ./...` is clean. Commits are
+local only; no remote exists (D-019).
+
+### Living Docs
+
+- [README.md](README.md) — Usage, behavior, install, platform support, and
+  roadmap.
+- [CLAUDE.md](CLAUDE.md) — Agent instructions, including the rules for a public
+  open source repository (secrets, private data, license compatibility).
+- [LICENSE](LICENSE) — MIT License.
+
+### Active Open Questions
+
+None open.
+
+### Next Steps
+
+- Implement `--lte` (D-016). Confirm the form with the human first; see
+  `Findings`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`).
+- Add a `--version` option and release tooling (prebuilt binaries, a
+  `curl ... | sh` installer, a Homebrew formula).
+- Human: create the public GitHub repository when ready. Until then, keep
+  commits local (D-019).
+
+## 2026-12-21.0 Initial session
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: cli, packaging, docs
+
+### Summary
+
+Added a build log (`BuildLogGuidelines.md` and `BuildLog.md`) to the existing
+GetMostRecent project to track development across sessions. GetMostRecent is a
+CLI (`get-most-recent`, `gmr`) that moves the most recent files from one
+directory to another directory.
+
+### Outcomes
+
+- Created the build log (`BuildLog.md`) and added the build log guidelines
+  (`BuildLogGuidelines.md`).
+- Documented the initial GetMostRecent concept.
+- Verification: The repository holds an uncommitted `uv` Python package skeleton
+  (`pyproject.toml`, `src/getmostrecent/__init__.py`). The `getmostrecent` entry
+  point only prints a placeholder message. No tests exist, and the skeleton was
+  not run.
+
+### Decisions
+
+- **D-001**: Name the tool GetMostRecent, with the commands `get-most-recent`
+  and `gmr` — Given by the human. The skeleton currently registers
+  `getmostrecent` instead.
+- **D-002**: The CLI takes three optional options: `-f`/`--from` (default
+  `~/Downloads`), `-t`/`--to` (default `.`), and `-n`/`--number` (default `1`) —
+  Given by the human.
+- **D-003**: The default recency metric is the time a file was added to the
+  source directory, not the time the file was modified — Given by the human.
+  User Story 1 depends on download order.
+- **D-004**: Support only `uv tool install` for now, and keep `curl ... | sh`
+  and `brew install` possible — Given by the human. Early choices must not block
+  later distribution methods.
+- **D-005**: Build for macOS now, and keep other platforms possible — Given by
+  the human. Early choices must not block multi-platform support.
+
+### Open Questions
+
+- **Q-001**: Which implementation language does GetMostRecent use: Python (the
+  current skeleton), a compiled language (for example, Go or Rust), or a shell
+  script? The answer affects `curl ... | sh` and `brew install` distribution and
+  multi-platform support.
+- **Q-002**: How does the CLI measure the time a file was added on each
+  platform? macOS records a date added that is different from the creation time
+  and the modification time. Linux and Windows do not record an equivalent
+  value.
+- **Q-003**: Which option name selects the recency metric (`added` or
+  `modified`), and does the first version include the option?
+- **Q-004**: Which directory entries are candidates to move? Decide for
+  subdirectories, hidden files (for example, `.DS_Store`), and incomplete
+  downloads (for example, `.crdownload`).
+- **Q-005**: What does the CLI do when the destination already contains a file
+  with the same name, or when the source directory contains fewer files than
+  `--number`?
+
+### Next Steps
+
+- Resolve Q-001 (implementation language) before writing code.
+- Implement the CLI with `--from`, `--to`, and `--number`, and add tests that
+  cover User Story 1 and User Story 2.
+- Register the `get-most-recent` and `gmr` commands, and write `README.md`.
+
+### Changelog
+
+- `BuildLogGuidelines.md` — Added the build log format, language, and workflow
+  guidelines.
+- `BuildLog.md` — Created the GetMostRecent build log and recorded the initial
+  session.
+
+### Additional Details
+
+#### Initial Concept
+
+GetMostRecent is a CLI with one purpose: move the most recent files from one
+directory to another directory. The main use is to pull files that a browser
+just downloaded into the current working directory.
+
+The command names are `get-most-recent` and `gmr`. The CLI takes three options.
+No option is required.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-f`, `--from` | Directory to move files from | `~/Downloads` |
+| `-t`, `--to` | Directory to move files to | `.` |
+| `-n`, `--number` | Number of files to move | `1` |
+
+Constraints and future direction:
+
+- Distribution: `uv tool install` is sufficient for now. A later release must be
+  able to support a `curl ... | sh` installer or `brew install`. Do not make a
+  choice now that prevents those install methods.
+- Platforms: only the current platform (macOS) must work now. Do not make a
+  choice now that prevents support for other platforms.
+- Recency metric: the default metric is the time a file was added to the source
+  directory. A later release can add an option to select the metric (for
+  example, `added` or `modified`).
+- Implementation language: the repository starts as a Python package, but the
+  language is not fixed. See Q-001.
+
+#### User Story 1
+
+The exploratory user story below illustrates the intended utility of
+GetMostRecent as envisioned during this first session. Do not treat this user
+story as a fixed specification.
+
+1. The user downloads 3 files in Google Chrome.
+2. The user opens a terminal and changes to some directory.
+3. The user runs `gmr -n 3`.
+4. The CLI moves the 3 files most recently added to `~/Downloads` into the
+   current working directory.
+
+#### User Story 2
+
+The exploratory user story below illustrates the intended utility of
+GetMostRecent as envisioned during this first session. Do not treat this user
+story as a fixed specification.
+
+1. The user creates 3 files in `~/Documents` with a text editor, in this order:
+   `a.txt`, `b.txt`, `c.txt`.
+2. The user opens a terminal and stays in the starting directory, `~`.
+3. The user runs `gmr -f ~/Documents -t ~/Desktop -n 2`.
+4. The CLI moves `b.txt` and `c.txt` from `~/Documents` to `~/Desktop`. `a.txt`
+   stays in `~/Documents`.
+
+## 2026-12-21.1 Switch to Go and implement the CLI
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: cli, packaging, docs, licensing
+
+### Summary
+
+The human resolved Q-001 through Q-005. Replaced the Python skeleton with a Go
+module and implemented the CLI with tests for both user stories. Declared the
+project a public open source repository under the MIT License and recorded the
+rules that this status puts on every commit.
+
+### Outcomes
+
+- **The project is a public open source repository under the MIT License.**
+  The rules for secrets, private data, and license compatibility are in
+  `CLAUDE.md` and apply to every commit.
+- Removed the Python skeleton (`pyproject.toml`, `.python-version`,
+  `src/getmostrecent/`).
+- Implemented the CLI in Go. `gmr` and `get-most-recent` are the same program.
+  - `gmr [options] [number]` with `-f`/`--from`, `-t`/`--to`, `-a`/`--all`,
+    `--force`, and `-h`/`--help`.
+  - The CLI checks all preconditions first. On an error, the CLI moves nothing.
+  - The CLI prints the destination path of each moved file, newest first. Exit
+    codes: `0` success, `1` move failed, `2` command line not valid.
+- Wrote `README.md` with usage, behavior, install, and roadmap.
+- Verification: `go test ./...` passes (11 tests in `internal/gmr`).
+  `go vet ./...` is clean for `darwin`, and for `GOOS=linux` and
+  `GOOS=windows`. A manual run of the built binaries in a temporary directory
+  gave the expected results. The CLI was not run against the real
+  `~/Downloads`.
+- No commit exists. All files are untracked.
+
+### Decisions
+
+- **D-006**: Implement GetMostRecent in Go — A single static binary makes
+  `curl ... | sh` and `brew install` simple, and Go compiles for macOS, Linux,
+  and Windows from one machine. Until release tooling exists, install with
+  `go install ./cmd/...`. (Rejected: Python, Rust, shell script; Resolves
+  Q-001; Supersedes the `uv tool install` part of D-004)
+- **D-007**: The recency metric is the creation time ("birth time") of the
+  file — The human clarified that "added" meant "created". (Resolves Q-002;
+  Supersedes D-003)
+- **D-008**: The first version has no option to select the recency metric. The
+  option is on the roadmap, with `modified` as the first metric to add after
+  `created` — Given by the human. The option name is Q-007. (Resolves Q-003)
+- **D-009**: Candidates are regular files only. The CLI never moves
+  directories or symbolic links. The CLI skips hidden files (names that start
+  with `.`) unless the user passes `-a`/`--all` — Given by the human; `--all`
+  matches `ls -a`. Incomplete downloads (for example, `.crdownload`) get no
+  special treatment for now, because a hidden exclusion rule is not obvious to
+  users; an option to skip them is on the roadmap. (Resolves Q-004)
+- **D-010**: If the destination holds a file with the same name, the CLI
+  fails; `--force` overwrites. If the source directory holds fewer eligible
+  files than `number`, the CLI fails — Given by the human. "Up to N files" is
+  on the roadmap (Q-006). (Resolves Q-005)
+- **D-011**: The CLI moves all requested files or none. The CLI checks the file
+  count and all name collisions before the first move — Chosen by the agent. A
+  partial move is hard for the user to undo. `--force` does not replace a
+  directory.
+- **D-012**: `number` is an optional positional argument, not an option.
+  `gmr 3` and `gmr -t ../ 5` are valid — Given by the human. (Supersedes the
+  `-n`/`--number` part of D-002)
+- **D-013**: The project is open source under the MIT License and the
+  repository is public — Given by the human. Every commit must be free of
+  secrets and private data. Every dependency and asset must have a license
+  compatible with MIT. The rules are in `CLAUDE.md`.
+- **D-014**: Use only the Go standard library; no third-party dependencies —
+  Chosen by the agent. No dependency means no license to check and a simpler
+  build for Homebrew. (Rejected: `spf13/pflag` and `spf13/cobra` for option
+  parsing)
+- **D-015**: Module path `github.com/zparmley/GetMostRecent`, with entry points
+  `cmd/gmr` and `cmd/get-most-recent` and all logic in `internal/gmr` — Chosen
+  by the agent. `go install` names each binary after the directory of its
+  `main` package, so two `cmd` directories give the two command names. The
+  module path is an assumption (Q-008).
+
+### Findings
+
+- Go has no project generator like `uv init`. The standard start is
+  `go mod init <module path>`. The `cmd/` and `internal/` layout is a
+  convention, not a tool output.
+- Go is installed through `mise` (`go 1.27.5`). A shell without `mise`
+  activation does not have `go` on `PATH`; use `mise exec -- go ...`.
+- `go mod init` wrote `go 1.27.5` to `go.mod`. This line is the minimum Go
+  version for anyone who builds the module. The tests use `t.Chdir`, which
+  needs Go 1.24 or later.
+- The standard `flag` package stops at the first argument that is not an
+  option. `parseArgs` in `internal/gmr/cli.go` calls `Parse` in a loop to allow
+  `gmr 3 -t ..`. Limits of `flag`: single-dash long options (`-from`) are
+  also accepted, and short options cannot be combined (`-af` is an error).
+- Creation time is not the time a file arrived in a directory. A rename
+  keeps the creation time, so an old file that the user moves into
+  `~/Downloads` stays old. macOS also records a separate "date added"; the CLI
+  does not use this value.
+- Creation time is platform-specific in Go. `birthtime_darwin.go` reads
+  `syscall.Stat_t.Birthtimespec`. `birthtime_other.go` returns
+  `errors.ErrUnsupported` on every other platform. Linux needs `statx`
+  (`golang.org/x/sys/unix`, BSD-3-Clause, or a raw system call); Windows has
+  `syscall.Win32FileAttributeData.CreationTime` in the standard library.
+- `os.Rename` fails with `syscall.EXDEV` when the source and the destination
+  are on different filesystems. `moveFile` in `internal/gmr/move.go` then
+  copies and removes. The tests cover `copyFile`, but no test moves a file
+  across two real filesystems. The copy does not keep the creation time.
+- The proposed syntax `<=4` (Q-006) does not work without quotes: the shell
+  reads `<` as input redirection. `~4` is also not safe: `zsh` expands `~4` to
+  a directory stack entry. `4?` and `4*` are glob patterns. An option (for
+  example, `gmr 4 --up-to`) has no quoting problem.
+- Candidates for the recency metric (Q-007), in addition to `created` and
+  `modified`: `added` (the macOS "date added"; the best match for downloads,
+  but macOS only), `accessed` (not reliable; many systems do not update the
+  access time), and `changed` (the inode change time; on Linux, a rename
+  updates this time, so it is close to `added`).
+
+### Open Questions
+
+- **Q-006**: Which syntax asks for "up to N files", so that fewer files is not
+  an error? The human proposed `<=4`. See `Findings` for the shell problem with
+  `<` and for the alternatives.
+- **Q-007**: Which option name selects the recency metric, and which metrics
+  does the option accept? The agent proposed `--by created|modified`.
+- **Q-008**: Is `github.com/zparmley/GetMostRecent` the correct module path?
+  The agent assumed this path; no GitHub repository exists yet.
+
+### Next Steps
+
+- Human: review the working tree against the public repository rules in
+  `CLAUDE.md`, then make the first commit.
+- Human: create the public GitHub repository and confirm the module path
+  (Q-008).
+- Resolve Q-006 and Q-007, then implement "up to N files" and the recency
+  metric option.
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`).
+- Add a `--version` option and release tooling (prebuilt binaries, a
+  `curl ... | sh` installer, a Homebrew formula).
+
+### Changelog
+
+- `pyproject.toml`, `.python-version`, `src/getmostrecent/` — Removed the
+  Python skeleton (D-006).
+- `go.mod` — Created the Go module.
+- `cmd/gmr/main.go`, `cmd/get-most-recent/main.go` — Added the two entry
+  points; both call `gmr.Main`.
+- `internal/gmr/cli.go` — Added `Run`, `parseArgs`, the usage text, and the
+  exit codes.
+- `internal/gmr/move.go` — Added `Move`, `listCandidates`, `moveFile`, and
+  `copyFile`.
+- `internal/gmr/birthtime_darwin.go`, `internal/gmr/birthtime_other.go` —
+  Added `birthTime` for macOS and a stub for other platforms.
+- `internal/gmr/gmr_test.go` — Added unit tests with a fake creation time.
+- `internal/gmr/stories_darwin_test.go` — Added tests for User Story 1 and
+  User Story 2 against real creation times.
+- `LICENSE` — Added the MIT License.
+- `README.md` — Wrote usage, behavior, install, platform support, and roadmap.
+- `CLAUDE.md` — Added the rules for a public open source repository.
+- `.gitignore` — Replaced the Python rules with Go rules and secret file
+  patterns.
+
+## 2026-12-21.2 Resolve option names and module path
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: cli, packaging, docs
+
+### Summary
+
+The human resolved Q-006, Q-007, and Q-008. This session changed no code. It
+recorded the option names in `README.md` and made the first local commit.
+
+### Outcomes
+
+- All open questions are resolved.
+- Made the first commit on `main`. The commit is local; no remote exists.
+- Verification: `go test ./...` passes; `go vet ./...` is clean.
+
+### Decisions
+
+- **D-016**: The option `--lte` ("less than or equal") asks for "up to N
+  files", so that fewer files is not an error — Given by the human. `--lte` is
+  on the roadmap and is not implemented. (Rejected: the `<=4` argument syntax,
+  because the shell reads `<` as input redirection; Resolves Q-006)
+- **D-017**: The option `--by` selects the recency metric — Given by the human.
+  `--by` is on the roadmap and is not implemented (D-008). (Resolves Q-007)
+- **D-018**: The module path `github.com/zparmley/GetMostRecent` is correct —
+  The human confirmed the repository name. (Resolves Q-008)
+- **D-019**: Keep commits local for now. Do not create the GitHub repository,
+  add a remote, or push until the human asks — Given by the human.
+
+### Findings
+
+- The form of `--lte` is not decided. The agent proposed `--lte <n>` (for
+  example, `gmr --lte 4`) in place of the `number` argument, with an error if
+  the user gives both. The alternative is a switch after the number
+  (`gmr 4 --lte`). Also not decided: the exit code when `--lte` finds no
+  eligible files (the agent proposed `0`).
+- The Go module path in `go.mod` is also the import path in the source files
+  and the address that `go install <path>/cmd/...@latest` downloads from. The
+  module path must match the URL of the public repository.
+
+### Next Steps
+
+- Implement `--lte` (D-016). Confirm the form with the human first; see
+  `Findings`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`).
+- Add a `--version` option and release tooling (prebuilt binaries, a
+  `curl ... | sh` installer, a Homebrew formula).
+- Human: create the public GitHub repository when ready. Until then, keep
+  commits local (D-019).
+
+### Changelog
+
+- `README.md` — Named the planned options `--by` and `--lte` in the roadmap.

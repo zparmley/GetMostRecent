@@ -1,0 +1,55 @@
+# GoReleaser configuration. The `release` workflow runs GoReleaser when a
+# version tag (for example, `v0.1.0`) is pushed.
+#
+# Check this file:           goreleaser check
+# Build without publishing:  goreleaser release --snapshot --clean
+version: 2
+
+project_name: gmr
+
+before:
+  hooks:
+    - go vet ./...
+    - go test ./...
+
+builds:
+  - id: gmr
+    main: ./cmd/gmr
+    binary: gmr
+    env: &env
+      - CGO_ENABLED=0
+    goos: &goos
+      - darwin
+    goarch: &goarch
+      - amd64
+      - arm64
+    flags: &flags
+      - -trimpath
+    ldflags: &ldflags
+      - -s -w -X github.com/zparmley/GetMostRecent/internal/gmr.version={{ .Version }}
+  - id: get-most-recent
+    main: ./cmd/get-most-recent
+    binary: get-most-recent
+    env: *env
+    goos: *goos
+    goarch: *goarch
+    flags: *flags
+    ldflags: *ldflags
+
+archives:
+  # One archive per platform, with both commands. The name has no version, so
+  # that `releases/latest/download/gmr_darwin_arm64.tar.gz` is a stable URL
+  # for an install script.
+  - id: gmr
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native

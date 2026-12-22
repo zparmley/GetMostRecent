@@ -14,8 +14,8 @@ interpret this file.
 secrets and private data, and every dependency and asset must have a license
 compatible with MIT. Read the rules in [CLAUDE.md](CLAUDE.md) before every
 commit.** The Go CLI (`gmr`, `get-most-recent`) works on macOS and covers both
-user stories; `go test ./...` passes and `go vet ./...` is clean. Commits are
-local only; no remote exists (D-019).
+user stories; `go test ./...` passes and `go vet ./...` is clean. The release
+workflow passes a local GoReleaser snapshot build but has not run on GitHub.
 
 ### Living Docs
 
@@ -24,6 +24,9 @@ local only; no remote exists (D-019).
 - [CLAUDE.md](CLAUDE.md) — Agent instructions, including the rules for a public
   open source repository (secrets, private data, license compatibility).
 - [LICENSE](LICENSE) — MIT License.
+- [.goreleaser.yaml](.goreleaser.yaml) and
+  [.github/workflows/release.yml](.github/workflows/release.yml) — The release
+  build and the workflow that runs it.
 
 ### Active Open Questions
 
@@ -31,15 +34,20 @@ None open.
 
 ### Next Steps
 
-- Implement `--lte` (D-016). Confirm the form with the human first; see
-  `Findings`.
+- Human: push the local commit, then push the first tag (`git tag v0.1.0`,
+  `git push origin v0.1.0`). Check that the workflow publishes the release and
+  that a downloaded binary runs.
+- Write `install.sh` for `curl ... | sh` (detect the CPU, download from
+  `releases/latest/download/`, verify against `checksums.txt`, install both
+  commands into `~/.local/bin`). Then add the command to `README.md`.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
 - Implement `--by created|modified` (D-017).
 - Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
-  (`birthtime_windows.go`).
-- Add a `--version` option and release tooling (prebuilt binaries, a
-  `curl ... | sh` installer, a Homebrew formula).
-- Human: create the public GitHub repository when ready. Until then, keep
-  commits local (D-019).
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml`.
 
 ## 2026-12-21.0 Initial session
 
@@ -382,3 +390,110 @@ recorded the option names in `README.md` and made the first local commit.
 ### Changelog
 
 - `README.md` — Named the planned options `--by` and `--lte` in the roadmap.
+
+## 2026-12-22.0 Add the tag-triggered release workflow
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: release, ci, cli, docs
+
+### Summary
+
+Added a GitHub Actions workflow that publishes a GitHub Release with prebuilt
+macOS binaries when a version tag is pushed. GoReleaser builds the binaries.
+Added the `--version` option, which the release build stamps with the tag. The
+workflow has not run on GitHub yet; only a local snapshot build is verified.
+
+### Outcomes
+
+- The human created the public repository `github.com/zparmley/GetMostRecent`
+  and pushed `main`.
+- A push of a tag such as `v0.1.0` starts `.github/workflows/release.yml`. The
+  workflow runs `go vet` and `go test`, builds `gmr` and `get-most-recent` for
+  `darwin/arm64` and `darwin/amd64`, and publishes a release with
+  `gmr_darwin_arm64.tar.gz`, `gmr_darwin_amd64.tar.gz`, and `checksums.txt`.
+- `gmr --version` prints the version.
+- Verification:
+  - `go test ./...` passes and `go vet ./...` is clean.
+  - `goreleaser check` passes (GoReleaser `2.20.6`).
+  - `goreleaser release --snapshot --clean` builds both archives. The
+    `arm64` binaries from the archive run and print the snapshot version.
+  - **Not verified**: the workflow on GitHub. No tag exists and no release is
+    published.
+- The work is in a local commit. The agent did not push.
+
+### Decisions
+
+- **D-020**: Build release binaries in GitHub Actions when a version tag is
+  pushed, not on a local machine — Chosen by the human. A build from the
+  tagged commit is traceable and cannot include uncommitted changes.
+  (Rejected: local release builds)
+- **D-021**: Use GoReleaser (MIT License) to build, archive, and publish — One
+  configuration file does the build matrix, archives, checksums, and release
+  upload, and can later generate a Homebrew formula. GoReleaser is a build
+  tool; the code still has no third-party dependency (D-014). (Rejected: a
+  hand-written workflow with `go build` and `gh release create`)
+- **D-022**: Run the release job on `macos-latest` — The tests in
+  `stories_darwin_test.go` read real creation times and only run on macOS.
+- **D-023**: Archive names have no version (`gmr_darwin_arm64.tar.gz`), and
+  each archive holds both commands — The URL
+  `releases/latest/download/gmr_darwin_arm64.tar.gz` is then stable for an
+  install script.
+- **D-024**: Pin each action in the workflow to a full commit hash, with the
+  version in a comment — A moved tag cannot then change the code that runs
+  with write access to the repository.
+- **D-025**: The workflow uses no repository secrets, only the `GITHUB_TOKEN`
+  that GitHub creates for each run, with `contents: write` — Fewer secrets to
+  manage in a public repository (D-013).
+- **D-026**: The agent commits locally and pushes only when the human asks —
+  The remote now exists, so the "no remote" part of D-019 is obsolete.
+  (Supersedes D-019)
+
+### Findings
+
+- The Go linker gives `darwin/arm64` binaries an ad hoc signature.
+  `codesign -dv` on the snapshot binary shows `flags=0x20002(adhoc,
+  linker-signed)`. No Apple Developer account is necessary for the build.
+  Whether Gatekeeper accepts the binary on another machine is not verified.
+- `-trimpath` keeps local paths out of the binary: `strings` finds no home
+  directory path in the snapshot binary.
+- Each archive is about 1.6 MB.
+- Action versions on 2026-12-22: `actions/checkout` `v7.0.1`,
+  `actions/setup-go` `v7.1.0`, `goreleaser/goreleaser-action` `v7.3.0`.
+- GoReleaser is not a project tool in `mise`. To run it locally:
+  `mise exec goreleaser@2.20.6 -- goreleaser check`. For a snapshot build, `go`
+  must also be on `PATH`.
+- `Version()` in `internal/gmr/version.go` falls back to the module version
+  from `debug.ReadBuildInfo`, so `go install <module>/cmd/...@v0.1.0` also
+  reports the correct version.
+- The tag filter in the workflow is `v[0-9]+.[0-9]+.[0-9]+*`. GoReleaser
+  requires the tag to be a semantic version.
+
+### Next Steps
+
+- Human: push the local commit, then push the first tag (`git tag v0.1.0`,
+  `git push origin v0.1.0`). Check that the workflow publishes the release and
+  that a downloaded binary runs.
+- Write `install.sh` for `curl ... | sh` (detect the CPU, download from
+  `releases/latest/download/`, verify against `checksums.txt`, install both
+  commands into `~/.local/bin`). Then add the command to `README.md`.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml`.
+
+### Changelog
+
+- `.github/workflows/release.yml` — Added the tag-triggered release workflow.
+- `.goreleaser.yaml` — Added the GoReleaser build, archive, and checksum
+  configuration.
+- `internal/gmr/version.go` — Added `Version` and the `version` variable that
+  the release build sets.
+- `internal/gmr/cli.go` — Added the `--version` option.
+- `internal/gmr/gmr_test.go` — Added a `--version` check to
+  `TestRunExitCodes`.
+- `README.md` — Added `--version`, the `go install ...@latest` command, and a
+  `Releasing` section.

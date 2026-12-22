@@ -1,0 +1,49 @@
+# Publishes a GitHub Release with prebuilt binaries when a version tag is
+# pushed:
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# This workflow uses no repository secrets. `GITHUB_TOKEN` is the token that
+# GitHub creates for each workflow run.
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: write # create the release and upload the archives
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # macOS, so that the tests that read real creation times run before the
+    # release is published.
+    runs-on: macos-latest
+    steps:
+      # Third-party actions are pinned to a commit, with the version in a
+      # comment, so that a moved tag cannot change what this workflow runs.
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GoReleaser needs the tags and history
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Test, build, and publish the release
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

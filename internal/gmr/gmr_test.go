@@ -270,6 +270,10 @@ func TestRunExitCodes(t *testing.T) {
 	if code := Run([]string{"--help"}, &stdout, &stderr); code != exitOK || !strings.Contains(stdout.String(), "Usage: gmr") {
 		t.Errorf("--help: code %d, stdout %q", code, stdout.String())
 	}
+	stdout.Reset()
+	if code := Run([]string{"--version"}, &stdout, &stderr); code != exitOK || !strings.HasPrefix(stdout.String(), "gmr ") {
+		t.Errorf("--version: code %d, stdout %q", code, stdout.String())
+	}
 	if code := Run([]string{"zero"}, &stdout, &stderr); code != exitUsage {
 		t.Errorf("bad number: code %d, want %d", code, exitUsage)
 	}

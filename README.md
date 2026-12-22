@@ -25,6 +25,7 @@ gmr [options] [number]
 | `-t`, `--to <dir>` | Directory to move files to | `.` |
 | `-a`, `--all` | Include hidden files (names that start with `.`) | off |
 | `--force` | Overwrite files in the destination that have the same name | off |
+| `--version` | Show the version | |
 | `-h`, `--help` | Show help | |
 
 Options and `number` can be in any order: `gmr 3 -t ..` and `gmr -t .. 3` are
@@ -54,11 +55,13 @@ file.
 
 ## Install
 
-Requires [Go](https://go.dev/dl/). From a clone of this repository:
+Requires [Go](https://go.dev/dl/).
 
 ```sh
-go install ./cmd/...
+go install github.com/zparmley/GetMostRecent/cmd/...@latest
 ```
+
+Or, from a clone of this repository: `go install ./cmd/...`
 
 This installs `gmr` and `get-most-recent` into `$(go env GOPATH)/bin`.
 
@@ -84,6 +87,23 @@ go vet ./...
 
 The code has no third-party dependencies. `cmd/gmr` and `cmd/get-most-recent`
 are entry points; the logic is in `internal/gmr`.
+
+### Releasing
+
+A push of a version tag publishes a GitHub Release with prebuilt macOS
+binaries:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `release` workflow (`.github/workflows/release.yml`) runs the tests and
+then [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`). To test the
+release build without publishing, run
+`goreleaser release --snapshot --clean`.
+
+### Public repository
 
 This repository is public. Do not commit secrets, credentials, personal data,
 or machine-specific paths. Every dependency and asset must have a license that

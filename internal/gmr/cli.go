@@ -22,6 +22,7 @@ Options:
   -t, --to <dir>     Directory to move files to (default: .)
   -a, --all          Include hidden files (names that start with ".")
       --force        Overwrite files in the destination that have the same name
+      --version      Show the version
   -h, --help         Show this help
 
 Only regular files are moved. Directories are never moved. If the source
@@ -36,6 +37,9 @@ const (
 	exitUsage = 2 // the command line was not valid
 )
 
+// errVersion reports that the user asked for the version.
+var errVersion = errors.New("version requested")
+
 // Main runs the CLI with the process arguments and exits.
 func Main() {
 	os.Exit(Run(os.Args[1:], os.Stdout, os.Stderr))
@@ -47,6 +51,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	opts, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stdout, usage)
+		return exitOK
+	}
+	if errors.Is(err, errVersion) {
+		fmt.Fprintf(stdout, "gmr %s\n", Version())
 		return exitOK
 	}
 	if err != nil {
@@ -79,6 +87,7 @@ func parseArgs(args []string) (Options, error) {
 	flags.BoolVar(&opts.All, "a", false, "")
 	flags.BoolVar(&opts.All, "all", false, "")
 	flags.BoolVar(&opts.Force, "force", false, "")
+	showVersion := flags.Bool("version", false, "")
 
 	// The `flag` package stops at the first argument that is not an option.
 	// Collect that argument and continue with the remaining arguments.
@@ -92,6 +101,9 @@ func parseArgs(args []string) (Options, error) {
 		}
 		positional = append(positional, flags.Arg(0))
 		args = flags.Args()[1:]
+	}
+	if *showVersion {
+		return Options{}, errVersion
 	}
 
 	switch len(positional) {

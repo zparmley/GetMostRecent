@@ -78,28 +78,43 @@ creation time is not implemented there yet, so `gmr` exits with an error.
 
 ## Development
 
-```sh
-go test ./...
-go vet ./...
-```
+Tasks run with [go-task](https://taskfile.dev) (`brew install go-task`). Run
+`task` to list them.
+
+| Task | What it does |
+|---|---|
+| `task test` | Run `go vet` and the tests |
+| `task build` | Build `gmr` into `bin/` |
+| `task install` | Install `gmr` from the working tree |
+| `task snapshot` | Run the full release build locally, without publishing (needs `goreleaser`) |
+| `task release:patch` | Release the next patch version (`v1.2.3` to `v1.2.4`) |
+| `task release:minor` | Release the next minor version (`v1.2.3` to `v1.3.0`) |
+| `task release:major` | Release the next major version (`v1.2.3` to `v2.0.0`) |
+| `task release:watch` | Follow the release workflow (needs `gh`) |
+
+Each task is a short wrapper; without go-task, run the commands in
+`Taskfile.yml` directly.
 
 The code has no third-party dependencies. `cmd/gmr` is the entry point; the
 logic is in `internal/gmr`.
 
 ### Releasing
 
-A push of a version tag publishes a GitHub Release with prebuilt macOS
-binaries:
+The latest `vX.Y.Z` git tag is the version; no file holds it. A release task
+(`scripts/release.sh`):
 
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
+1. Checks that `main` is clean and equal to `origin/main`.
+2. Runs the tests.
+3. Computes the next version, shows it with the commits since the last
+   release, and asks for confirmation.
+4. Creates and pushes the tag.
 
-The `release` workflow (`.github/workflows/release.yml`) runs the tests and
-then [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`). To test the
-release build without publishing, run
-`goreleaser release --snapshot --clean`.
+The pushed tag starts the `release` workflow
+(`.github/workflows/release.yml`), which runs
+[GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`) and publishes a
+GitHub Release with prebuilt macOS binaries.
+
+Never move or reuse a version tag. Fix a bad release with a new version.
 
 ### Public repository
 

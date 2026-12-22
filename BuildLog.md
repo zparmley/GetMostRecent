@@ -15,7 +15,8 @@ secrets and private data, and every dependency and asset must have a license
 compatible with MIT. Read the rules in [CLAUDE.md](CLAUDE.md) before every
 commit.** The Go CLI (`gmr`) works on macOS and covers both
 user stories; `go test ./...` passes and `go vet ./...` is clean. The release
-workflow passes a local GoReleaser snapshot build but has not run on GitHub.
+workflow passes a local GoReleaser snapshot build but has not run on GitHub;
+no release exists yet.
 
 ### Living Docs
 
@@ -27,6 +28,8 @@ workflow passes a local GoReleaser snapshot build but has not run on GitHub.
 - [.goreleaser.yaml](.goreleaser.yaml) and
   [.github/workflows/release.yml](.github/workflows/release.yml) — The release
   build and the workflow that runs it.
+- [Taskfile.yml](Taskfile.yml) and [scripts/release.sh](scripts/release.sh) —
+  The developer tasks and the release command.
 
 ### Active Open Questions
 
@@ -34,9 +37,9 @@ None open.
 
 ### Next Steps
 
-- Human: push the local commits, then push the first tag (`git tag v0.1.0`,
-  `git push origin v0.1.0`). Check that the workflow publishes the release and
-  that a downloaded binary runs.
+- Human: push the local commit, then run `task release:patch` for the first
+  release (`v0.1.0`). Check that the workflow publishes the release and that a
+  downloaded binary runs.
 - Write `install.sh` for `curl ... | sh` (detect the CPU, download from
   `releases/latest/download/`, verify against `checksums.txt`, install `gmr`
   into `~/.local/bin`). Then add the command to `README.md`.
@@ -561,3 +564,89 @@ the plan for the install script.
   anchors that the two builds shared.
 - `README.md` — Removed `get-most-recent`; the install command is now
   `go install github.com/zparmley/GetMostRecent/cmd/gmr@latest`.
+
+## 2026-12-22.2 Add the task runner and the release command
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: release, tooling, docs
+
+### Summary
+
+Added a `Taskfile.yml` for go-task and the script `scripts/release.sh`. The
+command `task release:patch` (or `release:minor`, `release:major`) computes the
+next version from the latest tag, then creates and pushes the tag. The pushed
+tag starts the release workflow. No release exists yet.
+
+### Outcomes
+
+- `task` lists the tasks: `build`, `install`, `test`, `snapshot`,
+  `release:patch`, `release:minor`, `release:major`, and `release:watch`.
+- `scripts/release.sh` refuses to release unless the branch is `main`, the
+  working tree is clean, and `main` is equal to `origin/main`. It runs
+  `go vet` and `go test`, shows the old and new version with the commits
+  between them, and asks for confirmation.
+- Verification:
+  - `task test`, `task build`, and `task snapshot` pass.
+  - `scripts/release.sh` was tested in a temporary clone with a local bare
+    repository as `origin`: the first release (`v0.1.0`), the `patch`, `minor`,
+    and `major` bumps, and each refusal gave the expected result.
+  - **Not verified**: `task release:watch`, the interactive confirmation
+    prompt, and the release workflow on GitHub. No tag exists in the real
+    repository.
+- The work is in a local commit. The agent did not push.
+
+### Decisions
+
+- **D-028**: Use go-task (`Taskfile.yml`) as the task runner — Chosen by the
+  human. go-task is a developer tool (MIT License), not a dependency of the
+  code. (Rejected: `mise` tasks, `make`, `just`, Mage)
+- **D-029**: The latest `vX.Y.Z` git tag is the only record of the version. No
+  file holds the version — The release build already stamps the binary from
+  the tag, so a version file is one more item to keep in sync.
+- **D-030**: The release tasks are `release:patch`, `release:minor`, and
+  `release:major`, not `task release -- patch` — go-task passes arguments only
+  after `--`; separate tasks are shorter to type and appear in `task --list`.
+- **D-031**: The first release is `v0.1.0` for every bump type — A version
+  below `1.0.0` tells users that the interface can still change.
+- **D-032**: Never move or reuse a pushed version tag. Fix a bad release with
+  a new version — The Go module proxy caches each version permanently.
+  `scripts/release.sh` refuses a tag that exists.
+
+### Findings
+
+- Go requires a module path that ends in `/v2` for version `v2.0.0` and later.
+  Before the first `task release:major` after `v1`, change the module path in
+  `go.mod` and the import in `cmd/gmr/main.go`; otherwise
+  `go install ...@latest` does not find the new version. The step from `v0` to
+  `v1.0.0` needs no change.
+- `task snapshot` needs `goreleaser` on `PATH` (`brew install goreleaser`).
+  The task prints this instruction when `goreleaser` is missing.
+- `scripts/release.sh` reads two environment variables: `DRY_RUN=1` does all
+  checks and prints the next version without a tag; `YES=1` skips the
+  confirmation. Without a terminal and without `YES=1`, the script refuses.
+- `git describe --dirty` (used by `task build` for the version) does not count
+  untracked files as changes.
+
+### Next Steps
+
+- Human: push the local commit, then run `task release:patch` for the first
+  release (`v0.1.0`). Check that the workflow publishes the release and that a
+  downloaded binary runs.
+- Write `install.sh` for `curl ... | sh` (detect the CPU, download from
+  `releases/latest/download/`, verify against `checksums.txt`, install `gmr`
+  into `~/.local/bin`). Then add the command to `README.md`.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml`.
+
+### Changelog
+
+- `Taskfile.yml` — Added the tasks.
+- `scripts/release.sh` — Added the script that computes, creates, and pushes
+  the next version tag.
+- `README.md` — Replaced the manual tag commands with the tasks.

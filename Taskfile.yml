@@ -1,0 +1,64 @@
+# Tasks for https://taskfile.dev (`brew install go-task`).
+# List the tasks with `task`.
+version: "3"
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build gmr into bin/
+    vars:
+      VERSION:
+        sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+    cmds:
+      - go build -ldflags "-X github.com/zparmley/GetMostRecent/internal/gmr.version={{.VERSION}}" -o bin/gmr ./cmd/gmr
+
+  install:
+    desc: Install gmr from this working tree into the Go bin directory
+    cmds:
+      - go install ./cmd/gmr
+
+  test:
+    desc: Run go vet and the tests
+    cmds:
+      - go vet ./...
+      - go test ./...
+
+  snapshot:
+    desc: Run the full release build locally into dist/, without publishing
+    preconditions:
+      - sh: command -v goreleaser
+        msg: "goreleaser is not installed. Install it with: brew install goreleaser"
+    cmds:
+      - goreleaser check
+      - goreleaser release --snapshot --clean
+
+  release:patch:
+    desc: "Tag and push the next patch version (v1.2.3 -> v1.2.4)"
+    interactive: true
+    cmds:
+      - scripts/release.sh patch
+
+  release:minor:
+    desc: "Tag and push the next minor version (v1.2.3 -> v1.3.0)"
+    interactive: true
+    cmds:
+      - scripts/release.sh minor
+
+  release:major:
+    desc: "Tag and push the next major version (v1.2.3 -> v2.0.0)"
+    interactive: true
+    cmds:
+      - scripts/release.sh major
+
+  release:watch:
+    desc: Follow the latest run of the release workflow
+    interactive: true
+    preconditions:
+      - sh: command -v gh
+        msg: "gh (the GitHub CLI) is not installed. Install it with: brew install gh"
+    cmds:
+      - gh run watch --exit-status "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"

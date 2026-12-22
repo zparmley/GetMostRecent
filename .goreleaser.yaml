@@ -16,28 +16,20 @@ builds:
   - id: gmr
     main: ./cmd/gmr
     binary: gmr
-    env: &env
+    env:
       - CGO_ENABLED=0
-    goos: &goos
+    goos:
       - darwin
-    goarch: &goarch
+    goarch:
       - amd64
       - arm64
-    flags: &flags
+    flags:
       - -trimpath
-    ldflags: &ldflags
+    ldflags:
       - -s -w -X github.com/zparmley/GetMostRecent/internal/gmr.version={{ .Version }}
-  - id: get-most-recent
-    main: ./cmd/get-most-recent
-    binary: get-most-recent
-    env: *env
-    goos: *goos
-    goarch: *goarch
-    flags: *flags
-    ldflags: *ldflags
 
 archives:
-  # One archive per platform, with both commands. The name has no version, so
+  # One archive per platform. The name has no version, so
   # that `releases/latest/download/gmr_darwin_arm64.tar.gz` is a stable URL
   # for an install script.
   - id: gmr

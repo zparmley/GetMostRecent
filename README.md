@@ -10,8 +10,6 @@ gmr 3        # move the 3 newest files
 gmr -f ~/Documents -t ~/Desktop 2
 ```
 
-`gmr` and `get-most-recent` are the same program.
-
 ## Usage
 
 ```text
@@ -58,12 +56,12 @@ file.
 Requires [Go](https://go.dev/dl/).
 
 ```sh
-go install github.com/zparmley/GetMostRecent/cmd/...@latest
+go install github.com/zparmley/GetMostRecent/cmd/gmr@latest
 ```
 
-Or, from a clone of this repository: `go install ./cmd/...`
+Or, from a clone of this repository: `go install ./cmd/gmr`
 
-This installs `gmr` and `get-most-recent` into `$(go env GOPATH)/bin`.
+This installs `gmr` into `$(go env GOPATH)/bin`.
 
 ## Platform support
 
@@ -85,8 +83,8 @@ go test ./...
 go vet ./...
 ```
 
-The code has no third-party dependencies. `cmd/gmr` and `cmd/get-most-recent`
-are entry points; the logic is in `internal/gmr`.
+The code has no third-party dependencies. `cmd/gmr` is the entry point; the
+logic is in `internal/gmr`.
 
 ### Releasing
 

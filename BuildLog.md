@@ -13,7 +13,7 @@ interpret this file.
 **Public open source repository (MIT License): every commit must be free of
 secrets and private data, and every dependency and asset must have a license
 compatible with MIT. Read the rules in [CLAUDE.md](CLAUDE.md) before every
-commit.** The Go CLI (`gmr`, `get-most-recent`) works on macOS and covers both
+commit.** The Go CLI (`gmr`) works on macOS and covers both
 user stories; `go test ./...` passes and `go vet ./...` is clean. The release
 workflow passes a local GoReleaser snapshot build but has not run on GitHub.
 
@@ -34,12 +34,12 @@ None open.
 
 ### Next Steps
 
-- Human: push the local commit, then push the first tag (`git tag v0.1.0`,
+- Human: push the local commits, then push the first tag (`git tag v0.1.0`,
   `git push origin v0.1.0`). Check that the workflow publishes the release and
   that a downloaded binary runs.
 - Write `install.sh` for `curl ... | sh` (detect the CPU, download from
-  `releases/latest/download/`, verify against `checksums.txt`, install both
-  commands into `~/.local/bin`). Then add the command to `README.md`.
+  `releases/latest/download/`, verify against `checksums.txt`, install `gmr`
+  into `~/.local/bin`). Then add the command to `README.md`.
 - Add a workflow that runs the tests on each push and pull request.
 - Add a Homebrew formula (GoReleaser can generate it; this needs a tap
   repository and one access token as a repository secret).
@@ -497,3 +497,67 @@ workflow has not run on GitHub yet; only a local snapshot build is verified.
   `TestRunExitCodes`.
 - `README.md` — Added `--version`, the `go install ...@latest` command, and a
   `Releasing` section.
+
+## 2026-12-22.1 Remove the `get-most-recent` command
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: cli, release, docs
+
+### Summary
+
+Removed the second command name. The program now has one command, `gmr`. The
+project name stays GetMostRecent. Updated the release build, `README.md`, and
+the plan for the install script.
+
+### Outcomes
+
+- `gmr` is the only command. The `cmd/get-most-recent` entry point is gone, and
+  each release archive holds one binary.
+- Verification: `go test ./...` passes and `go vet ./...` is clean.
+  `goreleaser check` passes, and `goreleaser release --snapshot --clean` builds
+  both archives with `gmr` as the only binary. The release workflow has still
+  not run on GitHub.
+- The work is in a local commit. The agent did not push.
+
+### Decisions
+
+- **D-027**: The program has one command, `gmr`. Remove `get-most-recent` from
+  the code, the release archives, the documents, and the planned install
+  script — Given by the human. A small tool with one purpose does not need a
+  long name and a short name. (Supersedes the `get-most-recent` part of D-001,
+  the `cmd/get-most-recent` part of D-015, and the "both commands" part of
+  D-023)
+
+### Findings
+
+- Entries before this entry mention `get-most-recent`. Those entries are
+  immutable; D-027 is the current rule.
+- A machine where a user ran `go install ./cmd/...` before this change still
+  has a `get-most-recent` binary in `$(go env GOPATH)/bin`. `go install` does
+  not remove it.
+
+### Next Steps
+
+- Human: push the local commits, then push the first tag (`git tag v0.1.0`,
+  `git push origin v0.1.0`). Check that the workflow publishes the release and
+  that a downloaded binary runs.
+- Write `install.sh` for `curl ... | sh` (detect the CPU, download from
+  `releases/latest/download/`, verify against `checksums.txt`, install `gmr`
+  into `~/.local/bin`). Then add the command to `README.md`.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml`.
+
+### Changelog
+
+- `cmd/get-most-recent/main.go` — Removed (D-027).
+- `cmd/gmr/main.go` — Removed the mention of the second command.
+- `.goreleaser.yaml` — Removed the `get-most-recent` build and the YAML
+  anchors that the two builds shared.
+- `README.md` — Removed `get-most-recent`; the install command is now
+  `go install github.com/zparmley/GetMostRecent/cmd/gmr@latest`.

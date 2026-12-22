@@ -1,6 +1,5 @@
 // Command gmr moves the most recently created files from one directory to
-// another directory. The commands `gmr` and `get-most-recent` are the same
-// program.
+// another directory.
 package main
 
 import "github.com/zparmley/GetMostRecent/internal/gmr"

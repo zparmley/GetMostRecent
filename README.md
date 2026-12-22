@@ -1,4 +1,6 @@
-# GetMostRecent
+<h1 align="center">
+  <img src="assets/logo.png" alt="GetMostRecent" width="640">
+</h1>
 
 `gmr` moves the most recently created files from one directory to another
 directory. The main use: pull the files you just downloaded into the directory

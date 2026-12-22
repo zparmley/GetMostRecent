@@ -22,6 +22,7 @@ Options:
   -t, --to <dir>     Directory to move files to (default: .)
   -a, --all          Include hidden files (names that start with ".")
       --force        Overwrite files in the destination that have the same name
+      --show         Show the files that would be moved; move nothing
       --version      Show the version
   -h, --help         Show this help
 
@@ -46,7 +47,8 @@ func Main() {
 }
 
 // Run runs the CLI and returns the exit code. It prints the destination path
-// of each moved file to stdout, one path per line, newest first.
+// of each moved file to stdout, one path per line, newest first. With --show,
+// it moves nothing and prints the source path of each file instead.
 func Run(args []string, stdout, stderr io.Writer) int {
 	opts, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
@@ -87,6 +89,7 @@ func parseArgs(args []string) (Options, error) {
 	flags.BoolVar(&opts.All, "a", false, "")
 	flags.BoolVar(&opts.All, "all", false, "")
 	flags.BoolVar(&opts.Force, "force", false, "")
+	flags.BoolVar(&opts.Show, "show", false, "")
 	showVersion := flags.Bool("version", false, "")
 
 	// The `flag` package stops at the first argument that is not an option.

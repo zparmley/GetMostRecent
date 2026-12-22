@@ -22,6 +22,7 @@ type Options struct {
 	Number int    // number of files to move; must be at least 1
 	All    bool   // include hidden files (names that start with ".")
 	Force  bool   // overwrite files in To that have the same name
+	Show   bool   // do all checks, but move nothing
 }
 
 // createdTime returns the creation time of a file. Tests replace it to control
@@ -35,6 +36,10 @@ type candidate struct {
 
 // Move moves the Number most recently created regular files from From to To.
 // It returns the destination paths, newest first.
+//
+// If Show is set, Move does the same checks and returns the same errors, but
+// moves nothing. It returns the source paths of the files that a call without
+// Show moves, newest first.
 //
 // Move checks every precondition before it moves the first file. If the source
 // directory holds too few files, or a destination name is taken and Force is
@@ -82,6 +87,14 @@ func Move(o Options) ([]string, error) {
 	if len(taken) > 0 {
 		return nil, fmt.Errorf("already exists in %s: %s; nothing moved (use --force to overwrite)",
 			o.To, strings.Join(taken, ", "))
+	}
+
+	if o.Show {
+		sources := make([]string, 0, len(selected))
+		for _, c := range selected {
+			sources = append(sources, filepath.Join(o.From, c.name))
+		}
+		return sources, nil
 	}
 
 	moved := make([]string, 0, len(selected))

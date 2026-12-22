@@ -82,6 +82,7 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"--from=a", "--to=b"}, Options{From: "a", To: "b", Number: 1}},
 		{[]string{"-a", "2", "--force"}, Options{From: downloads, To: ".", Number: 2, All: true, Force: true}},
 		{[]string{"--all"}, Options{From: downloads, To: ".", Number: 1, All: true}},
+		{[]string{"3", "--show"}, Options{From: downloads, To: ".", Number: 3, Show: true}},
 	}
 	for _, tt := range tests {
 		got, err := parseArgs(tt.args)
@@ -126,6 +127,43 @@ func TestMoveNewestFiles(t *testing.T) {
 	}
 	wantNames(t, from, "a.txt")
 	wantNames(t, to, "b.txt", "c.txt")
+}
+
+func TestShowMovesNothing(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	writeFiles(t, from, "a.txt", "b.txt", "c.txt")
+	fakeCreated(t, "a.txt", "b.txt", "c.txt")
+
+	// Show returns the source paths of the files that a move selects.
+	shown, err := Move(Options{From: from, To: to, Number: 2, Show: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Join(from, "c.txt"), filepath.Join(from, "b.txt")}
+	if !reflect.DeepEqual(shown, want) {
+		t.Errorf("shown %v, want %v (newest first)", shown, want)
+	}
+	wantNames(t, from, "a.txt", "b.txt", "c.txt")
+	wantNames(t, to)
+
+	// Show fails where the move fails: too few files, and a name collision.
+	if _, err := Move(Options{From: from, To: to, Number: 4, Show: true}); err == nil {
+		t.Error("too few files: expected an error")
+	}
+	writeFiles(t, to, "c.txt")
+	if _, err := Move(Options{From: from, To: to, Number: 1, Show: true}); err == nil {
+		t.Error("collision: expected an error")
+	}
+	if _, err := Move(Options{From: from, To: to, Number: 1, Show: true, Force: true}); err != nil {
+		t.Errorf("collision with Force: unexpected error: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(to, "c.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "c.txt" || len(names(t, from)) != 3 {
+		t.Error("Show with Force changed files")
+	}
 }
 
 func TestMoveSkipsDirectoriesAndSymlinks(t *testing.T) {

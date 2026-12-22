@@ -23,6 +23,7 @@ gmr [options] [number]
 | `-t`, `--to <dir>` | Directory to move files to | `.` |
 | `-a`, `--all` | Include hidden files (names that start with `.`) | off |
 | `--force` | Overwrite files in the destination that have the same name | off |
+| `--show` | Show the files that would be moved; move nothing | off |
 | `--version` | Show the version | |
 | `-h`, `--help` | Show help | |
 
@@ -42,6 +43,9 @@ equal.
   - the source directory holds fewer eligible files than `number`, or
   - the destination already holds a file with the same name (pass `--force` to
     overwrite).
+- **Preview**: `--show` does every check and prints the source path of each
+  file that would be moved, newest first, but moves nothing. It fails in the
+  same cases as a real move.
 - **Output**: the destination path of each moved file, one per line, newest
   first.
 - **Exit codes**: `0` success, `1` the move failed, `2` the command line was

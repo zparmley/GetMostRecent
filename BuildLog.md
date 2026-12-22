@@ -14,9 +14,8 @@ interpret this file.
 secrets and private data, and every dependency and asset must have a license
 compatible with MIT. Read the rules in [CLAUDE.md](CLAUDE.md) before every
 commit.** The Go CLI (`gmr`) works on macOS and covers both
-user stories; `go test ./...` passes and `go vet ./...` is clean. The release
-workflow passes a local GoReleaser snapshot build but has not run on GitHub;
-no release exists yet.
+user stories; `go test ./...` passes and `go vet ./...` is clean. `v0.1.0`
+is released, and the install script works; `--show` is not released yet.
 
 ### Living Docs
 
@@ -38,11 +37,10 @@ None open.
 
 ### Next Steps
 
-- Human: push the local commit, then run `task release:patch` for the first
-  release (`v0.1.0`). Check that the workflow publishes the release.
-- After the first release: run the `curl ... | sh` command from `README.md` on
-  this machine and on one other Mac, and check that Gatekeeper accepts the
-  binary.
+- Human: push the local commit and release `--show` with
+  `task release:minor`.
+- Human: decide what to do with `GetMostRecent.png` and `image.svg`.
+- Check that Gatekeeper accepts the installed binary on one other Mac.
 - Make `scripts/release.sh` handle the `/v2` module path for `v2.0.0` and
   later (D-036): at minimum refuse the release when the module path does not
   match the new major version; better, rewrite `go.mod` and the imports.
@@ -747,3 +745,73 @@ command does not work until the first release is published.
 - `README.md` — Made `curl ... | sh` the first install method; removed the
   installer from the roadmap.
 - `scripts/release.sh` — Added a comment about the `/v2` module path rule.
+
+## 2026-12-22.4 Add the `--show` option
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: cli, docs
+
+### Summary
+
+The human published the first release, `v0.1.0`, and confirmed that the
+install script works. Added the `--show` option, which prints the files that
+`gmr` would move and moves nothing. `--show` is not in a release yet.
+
+### Outcomes
+
+- `v0.1.0` is published. The human reported that the release workflow and the
+  `curl ... | sh` install both work.
+- `gmr --show` does every check of a real move, prints the source path of each
+  selected file (newest first), and moves nothing.
+- Verification: `go test ./...` passes (12 tests) and `go vet ./...` is clean.
+  A manual run with `--show` in a temporary directory printed the 2 newest
+  files and left both directories unchanged.
+- The work is in a local commit. The agent did not push. The change needs a
+  release (`task release:minor`) to reach users.
+
+### Decisions
+
+- **D-037**: Add `--show`: show the files that would be moved, and move
+  nothing — Given by the human. The option has no short form.
+- **D-038**: `--show` prints source paths, not destination paths — Chosen by
+  the agent. The source paths are files that exist, so the output is correct
+  input for another command. A real move prints destination paths for the same
+  reason.
+- **D-039**: `--show` fails in the same cases as a real move (too few files, a
+  name collision without `--force`, a bad directory), with the same exit
+  code — Chosen by the agent. A preview that succeeds must mean that the move
+  succeeds.
+
+### Findings
+
+- Two untracked files, `GetMostRecent.png` and `image.svg`, are in the
+  repository root. The agent did not create them and did not commit them.
+  Before a commit of these files, check their license (see `CLAUDE.md`).
+
+### Next Steps
+
+- Human: push the local commit and release `--show` with
+  `task release:minor`.
+- Human: decide what to do with `GetMostRecent.png` and `image.svg`.
+- Check that Gatekeeper accepts the installed binary on one other Mac.
+- Make `scripts/release.sh` handle the `/v2` module path for `v2.0.0` and
+  later (D-036): at minimum refuse the release when the module path does not
+  match the new major version; better, rewrite `go.mod` and the imports.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml` and
+  `install.sh`.
+
+### Changelog
+
+- `internal/gmr/move.go` — Added `Options.Show`; `Move` returns the source
+  paths before the first move when `Show` is set.
+- `internal/gmr/cli.go` — Added the `--show` option and its help text.
+- `internal/gmr/gmr_test.go` — Added `TestShowMovesNothing` and a `--show`
+  case in `TestParseArgs`.
+- `README.md` — Documented `--show`.

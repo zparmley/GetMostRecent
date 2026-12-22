@@ -30,6 +30,7 @@ no release exists yet.
   build and the workflow that runs it.
 - [Taskfile.yml](Taskfile.yml) and [scripts/release.sh](scripts/release.sh) —
   The developer tasks and the release command.
+- [install.sh](install.sh) — The `curl ... | sh` install script.
 
 ### Active Open Questions
 
@@ -38,11 +39,13 @@ None open.
 ### Next Steps
 
 - Human: push the local commit, then run `task release:patch` for the first
-  release (`v0.1.0`). Check that the workflow publishes the release and that a
-  downloaded binary runs.
-- Write `install.sh` for `curl ... | sh` (detect the CPU, download from
-  `releases/latest/download/`, verify against `checksums.txt`, install `gmr`
-  into `~/.local/bin`). Then add the command to `README.md`.
+  release (`v0.1.0`). Check that the workflow publishes the release.
+- After the first release: run the `curl ... | sh` command from `README.md` on
+  this machine and on one other Mac, and check that Gatekeeper accepts the
+  binary.
+- Make `scripts/release.sh` handle the `/v2` module path for `v2.0.0` and
+  later (D-036): at minimum refuse the release when the module path does not
+  match the new major version; better, rewrite `go.mod` and the imports.
 - Add a workflow that runs the tests on each push and pull request.
 - Add a Homebrew formula (GoReleaser can generate it; this needs a tap
   repository and one access token as a repository secret).
@@ -50,7 +53,8 @@ None open.
   `Findings` of `2026-12-21.2`.
 - Implement `--by created|modified` (D-017).
 - Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
-  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml`.
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml` and
+  `install.sh`.
 
 ## 2026-12-21.0 Initial session
 
@@ -650,3 +654,96 @@ tag starts the release workflow. No release exists yet.
 - `scripts/release.sh` — Added the script that computes, creates, and pushes
   the next version tag.
 - `README.md` — Replaced the manual tag commands with the tasks.
+
+## 2026-12-22.3 Add the install script
+
+Author: zparmley, claude-code/claude-fable-5-2
+Areas: release, install, docs
+
+### Summary
+
+Added `install.sh`, which installs a prebuilt `gmr` binary with one
+`curl ... | sh` command. Put the handling of `/v2` module paths in
+`scripts/release.sh` on the roadmap. No release exists yet, so the install
+command does not work until the first release is published.
+
+### Outcomes
+
+- `install.sh` detects the CPU, downloads the archive and `checksums.txt` from
+  the latest GitHub Release, verifies the SHA-256 checksum, and installs `gmr`
+  into `~/.local/bin`. It needs no `sudo`. It prints an instruction when the
+  install directory is not on `PATH`.
+- Verification, against a local GoReleaser snapshot build served through
+  `GMR_DOWNLOAD_URL=file://...`, with temporary install directories:
+  - A new install and a reinstall work, with `sh` and with `dash`, and when
+    the script is piped into the shell.
+  - A changed archive fails the checksum, and nothing is installed.
+  - A simulated Intel Mac gets the `amd64` archive. A simulated Linux machine
+    gets a clear refusal.
+  - A script cut short in the download runs nothing.
+  - **Not verified**: a download from a real GitHub Release (the default URL
+    gives `404` until the first release), and a run on another machine.
+- The work is in a local commit. The agent did not push.
+
+### Decisions
+
+- **D-033**: `install.sh` installs into `~/.local/bin` by default — The user
+  can write to this directory without `sudo`. `GMR_INSTALL_DIR` changes the
+  directory. (Rejected: `/usr/local/bin`, which needs `sudo` on most machines)
+- **D-034**: `install.sh` verifies the archive against `checksums.txt` from the
+  same release and installs nothing on a mismatch — The check finds a damaged
+  or incomplete download. It does not protect against a release that an
+  attacker replaced, because the checksums come from the same place.
+- **D-035**: `install.sh` uses only `sh`, `curl`, `tar`, `shasum`, `awk`, and
+  `uname`, which macOS supplies. All logic is in a `main` function that the
+  last line calls — A script that is cut short in the download then runs
+  nothing.
+- **D-036**: Put on the roadmap: `scripts/release.sh` handles the module path
+  for `v2.0.0` and later — Given by the human. See the `Findings` of
+  `2026-12-22.2`. Until then, a `release:major` past `v1` needs a manual
+  change to `go.mod` and `cmd/gmr/main.go` first.
+
+### Findings
+
+- `install.sh` reads three environment variables: `GMR_INSTALL_DIR`,
+  `GMR_VERSION` (for example, `v0.1.0`; default latest), and
+  `GMR_DOWNLOAD_URL` (a base URL; for tests).
+- To test `install.sh` without a release: run
+  `goreleaser release --snapshot --clean`, then
+  `GMR_DOWNLOAD_URL="file://$PWD/dist" GMR_INSTALL_DIR=<temporary directory>
+  sh install.sh`.
+- A shell that runs under Rosetta on Apple Silicon reports `x86_64`.
+  `install.sh` reads `sysctl.proc_translated` and installs the `arm64` binary
+  in that case. This path is not tested.
+- `install.sh` is served from the `main` branch
+  (`raw.githubusercontent.com/.../main/install.sh`). A change to `install.sh`
+  on `main` is live immediately, without a release.
+- The archive names in `.goreleaser.yaml` (`gmr_<os>_<arch>.tar.gz`) and in
+  `install.sh` must stay the same.
+
+### Next Steps
+
+- Human: push the local commit, then run `task release:patch` for the first
+  release (`v0.1.0`). Check that the workflow publishes the release.
+- After the first release: run the `curl ... | sh` command from `README.md` on
+  this machine and on one other Mac, and check that Gatekeeper accepts the
+  binary.
+- Make `scripts/release.sh` handle the `/v2` module path for `v2.0.0` and
+  later (D-036): at minimum refuse the release when the module path does not
+  match the new major version; better, rewrite `go.mod` and the imports.
+- Add a workflow that runs the tests on each push and pull request.
+- Add a Homebrew formula (GoReleaser can generate it; this needs a tap
+  repository and one access token as a repository secret).
+- Implement `--lte` (D-016). Confirm the form with the human first; see the
+  `Findings` of `2026-12-21.2`.
+- Implement `--by created|modified` (D-017).
+- Implement `birthTime` for Linux (`birthtime_linux.go`) and Windows
+  (`birthtime_windows.go`), then add those platforms to `.goreleaser.yaml` and
+  `install.sh`.
+
+### Changelog
+
+- `install.sh` — Added the install script.
+- `README.md` — Made `curl ... | sh` the first install method; removed the
+  installer from the roadmap.
+- `scripts/release.sh` — Added a comment about the `/v2` module path rule.

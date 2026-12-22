@@ -49,6 +49,8 @@ else
 	rest=${version#*.}
 	minor=${rest%%.*}
 	patch=${rest#*.}
+	# TODO: Go requires a module path that ends in /vN for v2.0.0 and later.
+	# This script does not check or change the module path yet.
 	case $bump in
 	major) next="v$((major + 1)).0.0" ;;
 	minor) next="v$major.$((minor + 1)).0" ;;

@@ -53,15 +53,30 @@ file.
 
 ## Install
 
-Requires [Go](https://go.dev/dl/).
+On macOS (Apple Silicon or Intel):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/zparmley/GetMostRecent/main/install.sh | sh
+```
+
+The script downloads the latest release binary, verifies its checksum, and
+installs `gmr` into `~/.local/bin`. It does not use `sudo`. To update, run the
+same command again. To uninstall, delete `~/.local/bin/gmr`.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `GMR_INSTALL_DIR` | Directory to install into | `~/.local/bin` |
+| `GMR_VERSION` | Release to install (for example, `v0.1.0`) | latest |
+
+For example: `curl -fsSL ... | GMR_INSTALL_DIR=/usr/local/bin sh`
+
+### With Go
 
 ```sh
 go install github.com/zparmley/GetMostRecent/cmd/gmr@latest
 ```
 
-Or, from a clone of this repository: `go install ./cmd/gmr`
-
-This installs `gmr` into `$(go env GOPATH)/bin`.
+This builds `gmr` and installs it into `$(go env GOPATH)/bin`.
 
 ## Platform support
 
@@ -74,7 +89,7 @@ creation time is not implemented there yet, so `gmr` exits with an error.
 - `--by`: select the recency metric (creation time or modification time).
 - `--lte`: ask for "up to N files", so that fewer files is not an error.
 - An option to skip incomplete downloads.
-- Prebuilt binaries, a `curl ... | sh` installer, and a Homebrew formula.
+- A Homebrew formula.
 
 ## Development
 
